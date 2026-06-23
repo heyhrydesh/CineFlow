@@ -1,0 +1,9 @@
+venv/
+build/
+dist/
+*.db
+*.exe
+*.mp4
+*.mov
+.idea/
+.vscode/
