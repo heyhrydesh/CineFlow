@@ -1,8 +1,16 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+
+import '../models/clip_model.dart';
+import '../models/media_model.dart';
+import '../services/media_service.dart';
+import '../services/playback_service.dart';
+import '../services/timeline_service.dart';
+import '../services/video_controller_service.dart';
 
 class PreviewPlayer extends StatefulWidget {
   const PreviewPlayer({super.key});
@@ -14,6 +22,8 @@ class PreviewPlayer extends StatefulWidget {
 class _PreviewPlayerState extends State<PreviewPlayer> {
   VideoPlayerController? controller;
 
+  Timer? timer;
+
   Future<void> pickVideo() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.video,
@@ -21,7 +31,6 @@ class _PreviewPlayerState extends State<PreviewPlayer> {
 
     if (result == null) return;
 
-    controller?.removeListener(videoListener);
     controller?.dispose();
 
     controller = VideoPlayerController.file(
@@ -30,21 +39,68 @@ class _PreviewPlayerState extends State<PreviewPlayer> {
 
     await controller!.initialize();
 
-    controller!.addListener(videoListener);
+    VideoControllerService.controller = controller;
+
+    final duration =
+        controller!.value.duration.inSeconds.toDouble();
+
+    MediaService.addMedia(
+      MediaModel(
+        path: result.files.single.path!,
+        name: result.files.single.name,
+        duration: duration,
+      ),
+    );
+
+    TimelineService.addClip(
+      ClipModel(
+        left:
+            TimelineService.clipsNotifier.value.length *
+                350,
+        width: duration * 15,
+        top: 20,
+        title: result.files.single.name,
+        track: 0,
+        filePath: result.files.single.path!,
+      ),
+    );
 
     setState(() {});
   }
 
-  void videoListener() {
-    if (mounted) {
-      setState(() {});
+  void playPause() {
+    if (controller == null) return;
+
+    if (controller!.value.isPlaying) {
+      controller!.pause();
+
+      PlaybackService.isPlaying.value = false;
+
+      timer?.cancel();
+    } else {
+      controller!.play();
+
+      PlaybackService.isPlaying.value = true;
+
+      timer = Timer.periodic(
+        const Duration(milliseconds: 50),
+        (_) {
+          PlaybackService.currentPosition.value =
+              controller!.value.position.inMilliseconds /
+                  1000;
+        },
+      );
     }
+
+    setState(() {});
   }
 
   @override
   void dispose() {
-    controller?.removeListener(videoListener);
+    timer?.cancel();
+
     controller?.dispose();
+
     super.dispose();
   }
 
@@ -52,103 +108,46 @@ class _PreviewPlayerState extends State<PreviewPlayer> {
   Widget build(BuildContext context) {
     return Container(
       color: const Color(0xff222222),
+
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           ElevatedButton(
             onPressed: pickVideo,
             child: const Text("Import Video"),
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 10),
+
+          ElevatedButton(
+            onPressed: playPause,
+
+            child: ValueListenableBuilder(
+              valueListenable:
+                  PlaybackService.isPlaying,
+
+              builder: (_, playing, __) {
+                return Text(
+                  playing
+                      ? "Pause"
+                      : "Play",
+                );
+              },
+            ),
+          ),
 
           if (controller != null)
             Expanded(
-              child: Column(
-                children: [
-                  Expanded(
-                    child: AspectRatio(
-                      aspectRatio: controller!.value.aspectRatio,
-                      child: VideoPlayer(controller!),
-                    ),
-                  ),
+              child: AspectRatio(
+                aspectRatio:
+                    controller!.value.aspectRatio,
 
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        iconSize: 40,
-                        icon: Icon(
-                          controller!.value.isPlaying
-                              ? Icons.pause
-                              : Icons.play_arrow,
-                        ),
-                        onPressed: () {
-                          if (controller!.value.isPlaying) {
-                            controller!.pause();
-                          } else {
-                            controller!.play();
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-
-                  Slider(
-                    value: controller!.value.position.inMilliseconds
-                        .toDouble()
-                        .clamp(
-                          0,
-                          controller!.value.duration.inMilliseconds.toDouble(),
-                        ),
-
-                    min: 0,
-
-                    max: controller!.value.duration.inMilliseconds
-                        .toDouble(),
-
-                    onChanged: (value) {
-                      controller!.seekTo(
-                        Duration(milliseconds: value.toInt()),
-                      );
-                    },
-                  ),
-
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          formatDuration(controller!.value.position),
-                        ),
-                        Text(
-                          formatDuration(controller!.value.duration),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 10),
-                ],
+                child: VideoPlayer(
+                  controller!,
+                ),
               ),
             ),
         ],
       ),
     );
-  }
-
-  String formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-
-    final hours = duration.inHours;
-    final minutes = twoDigits(duration.inMinutes.remainder(60));
-    final seconds = twoDigits(duration.inSeconds.remainder(60));
-
-    if (hours > 0) {
-      return "${twoDigits(hours)}:$minutes:$seconds";
-    }
-
-    return "$minutes:$seconds";
   }
 }

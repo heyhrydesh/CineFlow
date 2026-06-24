@@ -30,7 +30,7 @@ class TimelineTrack extends StatelessWidget {
       left: 0,
 
       child: Container(
-        width: 60,
+        width: 70,
         height: 60,
         color: Colors.black,
 
@@ -40,40 +40,46 @@ class TimelineTrack extends StatelessWidget {
           children: [
             Text(
               title,
+
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
               ),
             ),
 
+            const SizedBox(
+              height: 4,
+            ),
+
             Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment:
+                  MainAxisAlignment.spaceEvenly,
 
               children: [
-                IconButton(
-                  iconSize: 16,
+                GestureDetector(
+                  onTap: onLock,
 
-                  onPressed: onLock,
-
-                  icon: Icon(
+                  child: Icon(
                     locked
                         ? Icons.lock
                         : Icons.lock_open,
+
+                    size: 16,
                   ),
                 ),
 
-                IconButton(
-                  iconSize: 16,
+                GestureDetector(
+                  onTap: onMute,
 
-                  onPressed: onMute,
-
-                  icon: Icon(
+                  child: Icon(
                     muted
                         ? Icons.volume_off
                         : Icons.volume_up,
+
+                    size: 16,
                   ),
                 ),
               ],
-            )
+            ),
           ],
         ),
       ),

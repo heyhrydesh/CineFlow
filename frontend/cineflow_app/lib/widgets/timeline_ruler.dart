@@ -2,50 +2,46 @@ import 'package:flutter/material.dart';
 
 class TimelineRuler extends StatelessWidget {
   final double zoom;
-  final int totalSeconds;
+
+  final Function(double)? onTap;
 
   const TimelineRuler({
     super.key,
     required this.zoom,
-    this.totalSeconds = 60,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 35,
+    return GestureDetector(
+      onTapDown: (details) {
+        if (onTap != null) {
+          onTap!(details.localPosition.dx);
+        }
+      },
 
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      child: Container(
+        height: 35,
+        color: Colors.grey[900],
 
-        child: Row(
-          children: List.generate(
-            totalSeconds,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
 
-            (index) {
-              return Container(
+          physics: const NeverScrollableScrollPhysics(),
+
+          child: Row(
+            children: List.generate(
+              120,
+              (index) => SizedBox(
                 width: 80 * zoom,
-
-                decoration: BoxDecoration(
-                  border: Border(
-                    right: BorderSide(
-                      color: Colors.grey.shade700,
-                    ),
-                  ),
-                ),
 
                 child: Center(
                   child: Text(
                     "${index}s",
-
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                    ),
                   ),
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
